@@ -1,0 +1,625 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         String   @default("DONOR")
+  isActive     Boolean  @default(true)
+  tokenVersion Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  profile                  UserProfile?
+  ngo                      NGO?
+  listings                 DonationListing[]
+  requests                 DonationRequest[]
+  notifications            Notification[]
+  savedListings            SavedListing[]
+  reportsFiled             Report[]          @relation("ReportsFiled")
+  reportsReviewed          Report[]          @relation("ReportsReviewed")
+  aiLogs                   AIExecutionLog[]
+  aiApprovalsReviewed      AIApproval[]      @relation("AIApprovalsReviewed")
+  ngoVerificationsReviewed NGOVerification[] @relation("NGOVerificationsReviewed")
+  adminAuditLogs           AdminAuditLog[]
+  supportMessages          SupportMessage[]
+  needsRequested           NeedRequirement[] @relation("NeedsRequested")
+  needsReviewed            NeedRequirement[] @relation("NeedsReviewed")
+  beneficiaryRequests      BeneficiaryRequest[] @relation("BeneficiaryRequests")
+  beneficiaryVerified      BeneficiaryRequest[] @relation("BeneficiaryVerified")
+  payments                 PaymentTransaction[]
+  complaints               Complaint[]          @relation("ComplaintsFiled")
+  complaintsResolved       Complaint[]          @relation("ComplaintsResolved")
+  upiDonations             UPIDonation[]        @relation("UpiDonor")
+  upiDonationsVerified     UPIDonation[]        @relation("UpiVerifier")
+
+  @@index([role])
+  @@index([createdAt])
+}
+
+model UserProfile {
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  phone       String?
+  address     String?
+  city        String?
+  state       String?
+  latitude    Float?
+  longitude   Float?
+  bio         String?
+  avatarUrl   String?
+  notifyInApp Boolean  @default(true)
+  notifyEmail Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([city])
+}
+
+model NGO {
+  id                 String   @id @default(uuid())
+  userId             String   @unique
+  name               String
+  logoUrl            String?
+  description        String
+  registrationNumber String
+  address            String
+  city               String
+  latitude           Float?
+  longitude          Float?
+  areasServed        String
+  email              String
+  phone              String
+  website            String?
+  acceptedCategories String
+  operatingHours     String?
+  collectionInfo     String?
+  verificationStatus String   @default("PENDING")
+  isDemo             Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  user          User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verifications NGOVerification[]
+  requests      DonationRequest[]
+  needs         NeedRequirement[]
+  volunteers    Volunteer[]
+  distributions DistributionRecord[]
+  beneficiaryRequests BeneficiaryRequest[]
+  payments      PaymentTransaction[]
+
+  @@index([verificationStatus])
+  @@index([city])
+}
+
+model NGOVerification {
+  id           String    @id @default(uuid())
+  ngoId        String
+  documentType String
+  documentRef  String
+  documentUrl  String?
+  notes        String?
+  status       String    @default("PENDING")
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  ngo        NGO   @relation(fields: [ngoId], references: [id], onDelete: Cascade)
+  reviewedBy User? @relation("NGOVerificationsReviewed", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([ngoId])
+  @@index([status])
+}
+
+model Category {
+  id          String   @id @default(uuid())
+  slug        String   @unique
+  name        String
+  description String
+  icon        String
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  listings DonationListing[]
+  needs    NeedRequirement[]
+}
+
+model DonationListing {
+  id                  String    @id @default(uuid())
+  donorId             String
+  categoryId          String
+  categorySlug        String
+  title               String
+  description         String
+  condition           String
+  quantityTotal       Int       @default(1)
+  quantityAvailable   Int       @default(1)
+  unit                String    @default("items")
+  locationCity        String
+  locationArea        String
+  latitude            Float?
+  longitude           Float?
+  pickupNotes         String?
+  availabilityDate    DateTime?
+  pickupTimeWindow    String?
+  contactPhone        String?
+  urgency             String    @default("MEDIUM")
+  status              String    @default("AVAILABLE")
+  isDemo              Boolean   @default(false)
+  foodSafetyConfirmed Boolean   @default(false)
+  foodSubcategory     String?
+  estimatedMeals      Int?
+  dietaryType         String?
+  preparedAt          DateTime?
+  expiryDate          DateTime?
+  storageConditions   String?
+  packagingStatus     String?
+  pickupAddress       String?
+  specialInstructions String?
+  highRiskFood        Boolean   @default(false)
+  metadataJson        String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  donor    User              @relation(fields: [donorId], references: [id], onDelete: Cascade)
+  category Category          @relation(fields: [categoryId], references: [id])
+  images   DonationImage[]
+  requests DonationRequest[]
+  savedBy  SavedListing[]
+  reports  Report[]
+  aiLogs   AIExecutionLog[]
+  matches  SmartMatch[]
+  distributions DistributionRecord[]
+
+  @@index([categorySlug])
+  @@index([status])
+  @@index([locationCity])
+  @@index([createdAt])
+}
+
+model DonationImage {
+  id        String   @id @default(uuid())
+  listingId String
+  url       String
+  altText   String?
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  listing DonationListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId])
+}
+
+model DonationRequest {
+  id                String   @id @default(uuid())
+  listingId         String
+  requesterId       String
+  ngoId             String?
+  needId            String?
+  initiatedBy       String   @default("REQUESTER")
+  quantityRequested Int      @default(1)
+  message           String?
+  status            String   @default("PENDING")
+  rejectionReason   String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  listing   DonationListing     @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  requester User                @relation(fields: [requesterId], references: [id], onDelete: Cascade)
+  ngo       NGO?                @relation(fields: [ngoId], references: [id], onDelete: SetNull)
+  need      NeedRequirement?    @relation(fields: [needId], references: [id], onDelete: SetNull)
+  pickup    PickupCoordination?
+
+  @@index([listingId])
+  @@index([requesterId])
+  @@index([needId])
+  @@index([status])
+}
+
+model PickupCoordination {
+  id                   String    @id @default(uuid())
+  requestId            String    @unique
+  proposedDate         String?
+  proposedWindow       String?
+  pickupAddress        String?
+  contactNote          String?
+  volunteerId          String?
+  volunteerName        String?
+  volunteerPhone       String?
+  reminderSentAt       DateTime?
+  confirmedByDonor     Boolean   @default(false)
+  confirmedByRequester Boolean   @default(false)
+  scheduledAt          DateTime?
+  completedAt          DateTime?
+  notes                String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  request DonationRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  type      String
+  title     String
+  message   String
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@index([createdAt])
+}
+
+model SavedListing {
+  id        String   @id @default(uuid())
+  userId    String
+  listingId String
+  createdAt DateTime @default(now())
+
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing DonationListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, listingId])
+  @@index([userId])
+}
+
+model AIExecutionLog {
+  id               String   @id @default(uuid())
+  agentName        String
+  tier             String
+  actionType       String
+  userId           String?
+  listingId        String?
+  ngoId            String?
+  inputSummary     String
+  outputJson       String
+  reasoningSummary String
+  confidence       Float?
+  status           String   @default("EXECUTED")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user      User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  listing   DonationListing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  approvals AIApproval[]
+
+  @@index([agentName])
+  @@index([tier])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model AIApproval {
+  id            String    @id @default(uuid())
+  logId         String
+  targetType    String
+  targetId      String
+  riskTier      String
+  summary       String
+  status        String    @default("PENDING")
+  reviewerId    String?
+  reviewerNotes String?
+  decidedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  log      AIExecutionLog @relation(fields: [logId], references: [id], onDelete: Cascade)
+  reviewer User?          @relation("AIApprovalsReviewed", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([riskTier])
+}
+
+model AdminAuditLog {
+  id          String   @id @default(uuid())
+  adminId     String
+  action      String
+  targetType  String
+  targetId    String
+  detailsJson String?
+  createdAt   DateTime @default(now())
+
+  admin User @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId])
+  @@index([createdAt])
+}
+
+model Report {
+  id              String   @id @default(uuid())
+  reporterId      String?
+  listingId       String?
+  targetUserId    String?
+  type            String
+  reason          String
+  details         String?
+  status          String   @default("OPEN")
+  reviewedById    String?
+  resolutionNotes String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  reporter   User?            @relation("ReportsFiled", fields: [reporterId], references: [id], onDelete: SetNull)
+  reviewedBy User?            @relation("ReportsReviewed", fields: [reviewedById], references: [id], onDelete: SetNull)
+  listing    DonationListing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model SupportMessage {
+  id        String   @id @default(uuid())
+  userId    String?
+  name      String
+  email     String
+  subject   String
+  message   String
+  status    String   @default("OPEN")
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+}
+
+model NeedRequirement {
+  id                  String    @id @default(uuid())
+  requesterId         String
+  ngoId               String?
+  categoryId          String
+  categorySlug        String
+  title               String
+  description         String
+  quantityRequired    Int       @default(1)
+  quantityCommitted   Int       @default(0)
+  quantityFulfilled   Int       @default(0)
+  unit                String    @default("items")
+  conditionPreference String    @default("Any")
+  locationCity        String
+  locationArea        String
+  urgency             String    @default("MEDIUM")
+  requiredByDate      DateTime?
+  referenceImageUrl   String?
+  additionalNotes     String?
+  status              String    @default("PENDING_REVIEW")
+  rejectionReason     String?
+  reviewedById        String?
+  reviewedAt          DateTime?
+  isDemo              Boolean   @default(false)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  requester  User              @relation("NeedsRequested", fields: [requesterId], references: [id], onDelete: Cascade)
+  ngo        NGO?              @relation(fields: [ngoId], references: [id], onDelete: SetNull)
+  category   Category          @relation(fields: [categoryId], references: [id])
+  reviewedBy User?             @relation("NeedsReviewed", fields: [reviewedById], references: [id], onDelete: SetNull)
+  requests   DonationRequest[]
+  matches    SmartMatch[]
+
+  @@index([categorySlug])
+  @@index([status])
+  @@index([locationCity])
+  @@index([urgency])
+  @@index([createdAt])
+}
+
+model SmartMatch {
+  id               String    @id @default(uuid())
+  needId           String
+  listingId        String
+  score            Int
+  breakdownJson    String
+  reasonsJson      String
+  warningsJson     String
+  aiMode           String    @default("local-rules")
+  isSuspicious     Boolean   @default(false)
+  suspiciousReason String?
+  status           String    @default("SUGGESTED")
+  feedback         String?
+  feedbackNotes    String?
+  feedbackById     String?
+  reviewedById     String?
+  adminNotes       String?
+  reviewedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  need    NeedRequirement @relation(fields: [needId], references: [id], onDelete: Cascade)
+  listing DonationListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([needId, listingId])
+  @@index([score])
+  @@index([status])
+  @@index([isSuspicious])
+}
+
+model MatchingConfig {
+  id                String   @id @default("default")
+  categoryWeight    Int      @default(30)
+  semanticWeight    Int      @default(20)
+  locationWeight    Int      @default(15)
+  quantityWeight    Int      @default(15)
+  conditionWeight   Int      @default(10)
+  urgencyWeight     Int      @default(10)
+  minMatchThreshold Int      @default(40)
+  updatedById       String?
+  updatedAt         DateTime @updatedAt
+}
+
+model BeneficiaryRequest {
+  id                     String    @id @default(uuid())
+  beneficiaryId          String
+  categorySlug           String
+  title                  String
+  quantity               Int       @default(1)
+  unit                   String    @default("items")
+  description            String
+  locationCity           String
+  locationArea           String
+  latitude               Float?
+  longitude              Float?
+  urgency                String    @default("MEDIUM")
+  supportingDocUrl       String?
+  imageUrl               String?
+  status                 String    @default("PENDING_VERIFICATION")
+  rejectionReason        String?
+  assignedNgoId          String?
+  matchedListingId       String?
+  verifiedById           String?
+  verifiedAt             DateTime?
+  beneficiaryConfirmedAt DateTime?
+  beneficiaryFeedback    String?
+  rating                 Int?
+  isDemo                 Boolean   @default(false)
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  beneficiary   User                 @relation("BeneficiaryRequests", fields: [beneficiaryId], references: [id], onDelete: Cascade)
+  assignedNgo   NGO?                 @relation(fields: [assignedNgoId], references: [id], onDelete: SetNull)
+  verifiedBy    User?                @relation("BeneficiaryVerified", fields: [verifiedById], references: [id], onDelete: SetNull)
+  distributions DistributionRecord[]
+
+  @@index([beneficiaryId])
+  @@index([status])
+  @@index([categorySlug])
+  @@index([locationCity])
+}
+
+model Volunteer {
+  id          String   @id @default(uuid())
+  ngoId       String
+  name        String
+  phone       String
+  email       String?
+  area        String?
+  vehicleType String?
+  isAvailable Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  ngo           NGO                  @relation(fields: [ngoId], references: [id], onDelete: Cascade)
+  distributions DistributionRecord[]
+
+  @@index([ngoId])
+}
+
+model DistributionRecord {
+  id                   String   @id @default(uuid())
+  ngoId                String
+  listingId            String?
+  requestId            String?
+  beneficiaryRequestId String?
+  volunteerId          String?
+  mealsServed          Int      @default(0)
+  beneficiariesHelped  Int      @default(1)
+  quantityDistributed  Int      @default(1)
+  proofImageUrl        String?
+  notes                String?
+  distributedAt        DateTime @default(now())
+  createdAt            DateTime @default(now())
+
+  ngo                NGO                 @relation(fields: [ngoId], references: [id], onDelete: Cascade)
+  listing            DonationListing?    @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  beneficiaryRequest BeneficiaryRequest? @relation(fields: [beneficiaryRequestId], references: [id], onDelete: SetNull)
+  volunteer          Volunteer?          @relation(fields: [volunteerId], references: [id], onDelete: SetNull)
+
+  @@index([ngoId])
+  @@index([distributedAt])
+}
+
+model PaymentTransaction {
+  id                String    @id @default(uuid())
+  donorId           String?
+  donorName         String
+  donorEmail        String
+  ngoId             String?
+  amount            Float
+  currency          String    @default("INR")
+  method            String    @default("UPI")
+  purpose           String    @default("General Welfare")
+  provider          String    @default("razorpay-sandbox")
+  razorpayOrderId   String    @unique
+  razorpayPaymentId String?
+  razorpaySignature String?
+  receiptNumber     String    @unique
+  status            String    @default("CREATED")
+  refundReason      String?
+  refundedAt        DateTime?
+  notes             String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  donor User? @relation(fields: [donorId], references: [id], onDelete: SetNull)
+  ngo   NGO?  @relation(fields: [ngoId], references: [id], onDelete: SetNull)
+
+  @@index([donorId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Complaint {
+  id           String    @id @default(uuid())
+  userId       String?
+  againstType  String    @default("OTHER")
+  targetId     String?
+  subject      String
+  description  String
+  status       String    @default("OPEN")
+  adminNotes   String?
+  resolvedById String?
+  resolvedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  user       User? @relation("ComplaintsFiled", fields: [userId], references: [id], onDelete: SetNull)
+  resolvedBy User? @relation("ComplaintsResolved", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model UPIDonation {
+  id                   String    @id @default(uuid())
+  donorId              String
+  donorName            String
+  amount               Float
+  currency             String    @default("INR")
+  receiverName         String    @default("Varun")
+  receiverUpiId        String    @default("va.run@ptyes")
+  paymentMethod        String    @default("Google Pay / UPI")
+  paymentType          String    @default("Direct UPI Payment")
+  upiUri               String
+  transactionRef       String    @unique
+  paymentStatus        String    @default("PENDING_VERIFICATION")
+  donationMessage      String?
+  receiptNumber        String?   @unique
+  verifiedAt           DateTime?
+  adminVerificationRef String?
+  verifiedById         String?
+  rejectionReason      String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  donor      User  @relation("UpiDonor", fields: [donorId], references: [id], onDelete: Cascade)
+  verifiedBy User? @relation("UpiVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+
+  @@index([donorId])
+  @@index([paymentStatus])
+  @@index([createdAt])
+}

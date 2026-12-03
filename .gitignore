@@ -1,0 +1,14 @@
+node_modules
+backend/node_modules
+frontend/node_modules
+frontend/dist
+backend/prisma/*.db
+backend/prisma/*.db-journal
+backend/uploads/*
+!backend/uploads/.gitkeep
+backend/private_docs/*
+!backend/private_docs/.gitkeep
+NEEDNEST-project.zip
+.env
+backend/.env
+frontend/.env
