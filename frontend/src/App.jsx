@@ -47,8 +47,9 @@ function ScrollAndTransitionWrapper({ children }) {
 }
 
 export default function App() {
+  const routerBase = (import.meta.env.BASE_URL || '/').replace(/\/$/, '') || '/';
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={routerBase}>
       <ToastProvider>
         <AuthProvider>
           <div className="flex min-h-screen flex-col bg-paper text-ink">

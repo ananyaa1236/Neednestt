@@ -1,13 +1,15 @@
 import React from 'react';
 
+const BASE = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+
 export const CATEGORY_IMAGES = {
-  food: '/images/category-food.jpg',
-  clothing: '/images/category-clothing.jpg',
-  books: '/images/category-books.jpg',
-  furniture: '/images/category-furniture.jpg',
-  essentials: '/images/category-essentials.jpg',
-  hero: '/images/hero-community.jpg',
-  ngos: '/images/ngo-volunteers.jpg',
+  food: `${BASE}/images/category-food.jpg`,
+  clothing: `${BASE}/images/category-clothing.jpg`,
+  books: `${BASE}/images/category-books.jpg`,
+  furniture: `${BASE}/images/category-furniture.jpg`,
+  essentials: `${BASE}/images/category-essentials.jpg`,
+  hero: `${BASE}/images/hero-community.jpg`,
+  ngos: `${BASE}/images/ngo-volunteers.jpg`,
 };
 
 export function CategoryFallbackIllustration({ slug = 'essentials', className = 'h-full w-full' }) {

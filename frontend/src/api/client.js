@@ -15,8 +15,12 @@ export function setToken(token) {
 export function resolveMediaUrl(url) {
   if (!url || typeof url !== 'string') return '';
   const trimmed = url.trim();
+  const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
   if (/^https?:\/\//i.test(trimmed) || /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(trimmed)) {
     return trimmed;
+  }
+  if (trimmed.startsWith('/images/')) {
+    return `${base}${trimmed}`;
   }
   if (trimmed.startsWith('/')) {
     return `${API_BASE}${trimmed}`;
